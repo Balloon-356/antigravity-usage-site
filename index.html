@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antigravity 额度与费用</title>
+<style>
+:root{color-scheme:light;--bg:#f4f3f0;--surface:#fcfcfb;--sunken:#f0efec;--text:#0b0b0b;--text2:#52514e;--muted:#8a8984;
+--line:#e6e4de;--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--warn:#fab219;--crit:#d03b3b;--mix:#f2a65a;--uncal:#9a9891}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#121211;--surface:#1a1a19;--sunken:#232321;--text:#fff;
+--text2:#c3c2b7;--muted:#8d8c85;--line:#2e2e2b;--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--mix:#c97b38;--uncal:#6e6d68}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+main{max-width:900px;margin:0 auto;padding:20px 16px 36px}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:15px;margin:0 0 12px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+h2 small{font-weight:400;color:var(--muted);font-size:12px}
+h3{font-size:13px;color:var(--text2);margin:14px 0 8px;font-weight:600}
+.meta{color:var(--muted);font-size:12px;display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:12px}
+section{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.range{position:sticky;top:0;z-index:5;padding:12px 16px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.toggle button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--sunken);color:var(--text2);
+padding:4px 12px;border-radius:999px;cursor:pointer}
+.seg button.on,.toggle button.on{background:var(--s1);border-color:var(--s1);color:#fff}
+.toggle{display:inline-flex;gap:6px}
+.custom{display:none;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;font-size:13px;color:var(--text2)}
+.custom.on{display:flex}
+.custom input{font:inherit;font-size:13px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text)}
+.rlabel{margin-top:8px;font-size:12px;color:var(--muted)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(195px,1fr));gap:10px}
+.card{background:var(--sunken);border-radius:10px;padding:12px 14px}
+.card.warn{outline:2px solid var(--crit)}
+.tl{color:var(--text2);font-size:12px}
+.tv{font-size:24px;font-weight:650;line-height:1.25;font-variant-numeric:tabular-nums;margin-top:2px}
+.tv small{font-size:13px;font-weight:400;color:var(--muted)}
+.ts{color:var(--muted);font-size:12px;margin-top:4px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:6px 0 6px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%;background:var(--s1)}
+.bar i.high{background:var(--warn)}.bar i.crit{background:var(--crit)}
+.sbar{height:12px;background:var(--line);border-radius:6px;overflow:hidden;display:flex;margin:10px 0 6px}
+.sbar i{display:block;height:100%}
+.stale{display:none;background:var(--crit);color:#fff;border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--text2);margin-bottom:8px}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.legend b.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.chart{position:relative;min-height:185px}.chart svg{display:block}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:8px;
+padding:6px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.12);display:none;white-space:nowrap;z-index:2}
+.note{color:var(--muted);font-size:12px;margin-top:8px}
+svg text{fill:var(--muted);font-size:11px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+@media (max-width:600px){.tv{font-size:21px}section{padding:14px 12px}}
+</style></head><body><main>
+<h1>Antigravity 额度与费用</h1>
+<div class="meta"><span id="built">正在读取数据…</span><span>公开脱敏版：不含账号、项目和会话信息</span></div>
+<div class="stale" id="stale"></div>
+
+<section class="range">
+<div class="seg" id="seg">
+<button data-r="24h">24 小时</button><button data-r="today">今天</button><button data-r="3d">三天</button>
+<button data-r="7d">七天</button><button data-r="month">本月</button><button data-r="all">全部</button><button data-r="custom">自定义</button>
+</div>
+<div class="custom" id="custom"><input type="date" id="from"><span>至</span><input type="date" id="to"></div>
+<div class="rlabel" id="rlabel"></div>
+</section>
+
+<section>
+<h2><span>当前官方额度</span><small id="poll-meta"></small></h2>
+<div class="cards" id="cur-cards"></div>
+</section>
+
+<section>
+<h2><span>100% 周额度归属（本机 vs 其他机器）</span><small>单位：个 100% 周额度（1.000 = 整周配额）</small></h2>
+<div id="attr-box"></div>
+<div class="note">方法：本机零请求时段的官方降幅为纯外机实测值；并发时段基于两阶段下包络回归标定“1 个 100% 周额度 ≈ API 标价美元”并附 95% 置信误差 ±。</div>
+</section>
+
+<section>
+<h2><span>每天各时段本机 Token 与 API 标价费用</span>
+<span class="toggle" id="metric-toggle"><button data-m="usd" class="on">按 API 费用 ($)</button><button data-m="tok">按 Token 总量</button></span></h2>
+<div class="cards" id="bar-tot"></div>
+<div class="legend" style="margin-top:10px">
+<span><b class="sw" style="background:var(--s1)"></b>Gemini 模型池</span>
+<span><b class="sw" style="background:var(--s3)"></b>Claude / GPT 模型池</span>
+<span id="bars-sub" style="color:var(--muted)"></span>
+</div>
+<div class="chart" id="bars"></div>
+</section>
+
+<section>
+<h2><span>官方额度走势</span><small>跨重置自动断线</small></h2>
+<div class="grid2">
+<div><h3>Gemini Models</h3><div class="legend"><span><i style="background:var(--s1)"></i>5 小时</span><span><i style="background:var(--s2)"></i>本周</span></div><div class="chart" id="ch-gemini"></div></div>
+<div><h3>Claude & GPT</h3><div class="legend"><span><i style="background:var(--s3)"></i>5 小时</span><span><i style="background:var(--s4)"></i>本周</span></div><div class="chart" id="ch-3p"></div></div>
+</div>
+</section>
+</main>
+<script>
+const SRC = [
+  ['GitHub API', 'https://api.github.com/repos/Balloon-356/antigravity-usage-site/contents/data.json?ref=data', {headers: {Accept: 'application/vnd.github.raw'}}],
+  ['raw.githubusercontent.com', 'https://raw.githubusercontent.com/Balloon-356/antigravity-usage-site/data/data.json', {}],
+];
+const H = 3600, DAY = 86400;
+let D = null, OFF = 28800, NOW = Date.now() / 1000, firstPt = NOW, METRIC = 'usd';
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const loc = t => new Date((t + OFF) * 1000);
+const pad2 = n => String(n).padStart(2, '0');
+const fmtT = t => {const d = loc(t); return `${pad2(d.getUTCMonth()+1)}-${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;};
+const fmtD = t => {const d = loc(t); return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth()+1)}-${pad2(d.getUTCDate())}`;};
+const midnight = t => Math.floor((t + OFF) / DAY) * DAY - OFF;
+const parseD = s => {const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 1000 - OFF;};
+const fmtN = n => n >= 1e8 ? (n/1e8).toFixed(2)+'亿' : n >= 1e4 ? (n/1e4).toFixed(n >= 1e6 ? 0 : 1)+'万' : Math.round(n)+'';
+const usd = x => '$' + x.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);parent&&parent.appendChild(e);return e;}
+
+function banner(err){
+  const b = document.getElementById('stale'), msg = [];
+  if (err) msg.push(`⚠ 读不到最新数据（${err}）`);
+  const age = D ? NOW - D.built : 0;
+  if (D && age > D.staleAfter) msg.push(`⚠ 数据已 ${Math.round(age/60)} 分钟未更新（生成于 ${fmtT(D.built)}），监控可能停了`);
+  b.style.display = msg.length ? 'block' : 'none';
+  b.textContent = msg.join('；');
+}
+
+let R = {key: '24h', from: 0, to: 0};
+function resolve(key, f, t){
+  if (key === '24h') return [NOW - DAY, NOW];
+  if (key === 'today') return [midnight(NOW), NOW];
+  if (key === '3d') return [NOW - 3*DAY, NOW];
+  if (key === '7d') return [NOW - 7*DAY, NOW];
+  if (key === 'month') {const d = loc(NOW); return [Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)/1000 - OFF, NOW];}
+  if (key === 'all') return [firstPt, NOW];
+  let a = f ? parseD(f) : midnight(NOW), b = t ? parseD(t) + DAY : NOW;
+  if (b < a) [a, b] = [b - DAY, a + DAY];
+  return [a, Math.min(b, NOW)];
+}
+function setRange(key, f, t, push=true){
+  if (!D) return;
+  const [a, b] = resolve(key, f, t);
+  R = {key, from: a, to: b};
+  document.querySelectorAll('#seg button').forEach(x => x.classList.toggle('on', x.dataset.r === key));
+  document.getElementById('custom').classList.toggle('on', key === 'custom');
+  document.getElementById('from').value = fmtD(a);
+  document.getElementById('to').value = fmtD(Math.max(a, b - 1));
+  document.getElementById('rlabel').textContent = `统计区间：${fmtT(a)} 至 ${fmtT(b)}`;
+  if (push) {const h = key === 'custom' ? `r=${fmtD(a)}~${fmtD(Math.max(a, b - 1))}` : `r=${key}`; history.replaceState(null, '', '#' + h);}
+  draw();
+}
+function fromHash(){
+  const m = location.hash.match(/r=([^&]+)/);
+  if (!m) return setRange('7d', null, null, false);
+  const v = decodeURIComponent(m[1]);
+  if (v.includes('~')) {const [f, t] = v.split('~'); return setRange('custom', f, t, false);}
+  setRange(['24h','today','3d','7d','month','all'].includes(v) ? v : '7d', null, null, false);
+}
+
+function setup(id, h){const box=document.getElementById(id);box.innerHTML='';const W=Math.max(240, box.clientWidth);
+  const svg=el('svg',{width:W,height:h,viewBox:`0 0 ${W} ${h}`},box);const tip=document.createElement('div');tip.className='tip';box.appendChild(tip);return {box,svg,tip,W};}
+function place(tip, box, ev){const r=box.getBoundingClientRect();tip.style.display='block';
+  const x=ev.clientX-r.left, y=ev.clientY-r.top, tw=tip.offsetWidth;
+  tip.style.left=Math.max(0,Math.min(box.clientWidth-tw, x+12 > box.clientWidth-tw ? x-tw-12 : x+12))+'px';tip.style.top=Math.max(0,y-48)+'px';}
+function xTicks(svg, x, W, L, R_, Hh, t0, t1){
+  const span = t1 - t0, hourly = span <= 2.5*DAY;
+  const fit = Math.max(1, Math.floor((W-L-R_)/58));
+  const step = hourly ? [1,2,3,4,6,8,12].map(h => h*H).find(s => span/s <= fit) || 12*H : DAY * Math.max(1, Math.ceil(span / DAY / fit));
+  let t = hourly ? Math.ceil((t0 + OFF) / step) * step - OFF : midnight(t0) + (midnight(t0) < t0 ? DAY : 0);
+  for (; t <= t1; t += step) {const d = loc(t);
+    el('text',{x:x(t),y:Hh-5,'text-anchor':'middle'},svg).textContent = hourly && d.getUTCHours() ? `${pad2(d.getUTCHours())}:00` : `${pad2(d.getUTCMonth()+1)}-${pad2(d.getUTCDate())}`;}
+}
+
+function drawCurrent(){
+  document.getElementById('poll-meta').textContent = D.lastPoll ? `最近官方读数：${fmtT(D.lastPoll)}` : '暂无官方读数';
+  document.getElementById('cur-cards').innerHTML = D.buckets.map(([bid, pool, win, title]) => {
+    const v = D.cur[bid];
+    if (!v) return `<div class="card"><div class="tl">${title}</div><div class="tv">–</div><div class="ts">暂无数据</div></div>`;
+    const [used, rem, reset, r, eta] = v;
+    const lvl = used >= 90 ? 'crit' : used >= 75 ? 'high' : '';
+    let sub = `剩余 ${rem.toFixed(2)}% · 重置 ${reset ? fmtT(reset) : '–'}`;
+    if (r !== null) sub += ` · ${r >= 0 ? '+' : ''}${r.toFixed(2)}%/h`;
+    if (eta) sub += ` · 预计 ${fmtT(eta)} 用完`;
+    return `<div class="card${eta ? ' warn' : ''}"><div class="tl">${title}</div><div class="tv">${used.toFixed(2)}%</div>`
+      + `<div class="bar"><i class="${lvl}" style="width:${Math.min(used, 100)}%"></i></div><div class="ts">${sub}</div></div>`;
+  }).join('');
+}
+
+function drawAttribution(){
+  const weekly = D.buckets.filter(b => b[2] === 'weekly');
+  document.getElementById('attr-box').innerHTML = weekly.map(([bid, pool, win, title]) => {
+    const cal = D.cals[bid] || {status: 'no_data'};
+    const rows = (D.steps[bid] || []).filter(s => s[1] > R.from && s[0] < R.to);
+    let tot = 0, locP = 0, remPure = 0, remMix = 0, uncal = 0, dc = 0, errSum = 0;
+    for (const s of rows) {tot += s[2]; dc += s[3]; locP += s[4]; remPure += s[5]; remMix += s[6]; uncal += s[7]; errSum += s[8];}
+    const totU = tot/100, locU = locP/100, remU = (remPure+remMix)/100, pureU = remPure/100, mixU = remMix/100, uncU = uncal/100, errU = errSum/100;
+    const calTxt = cal.alpha
+      ? `标定：<b>${cal.status === 'calibrated' ? '已标定' : '初步标定'}</b> · 1 个 100% 周额度 ≈ <b>${usd(cal.usd_per_100)}</b>（95% CI ${usd(cal.usd_per_100_lo)}–${usd(cal.usd_per_100_hi)}，净块 ${cal.clean_blocks}/${cal.total_blocks}）`
+      : (cal.preview_usd_per_100
+        ? `标定中（活跃块 ${cal.total_blocks}/3，参考 100% ≈ ${usd(cal.preview_usd_per_100)}）`
+        : `等待标定（纯外机零请求时段仍直接实测统计）`);
+    const base = Math.max(tot, 1e-9);
+    const bar = tot > 0
+      ? `<div class="sbar"><i style="width:${locP/base*100}%;background:var(--s1)"></i><i style="width:${remPure/base*100}%;background:var(--s2)"></i><i style="width:${remMix/base*100}%;background:var(--mix)"></i><i style="width:${uncal/base*100}%;background:var(--uncal)"></i></div>`
+      : `<div class="sbar"></div>`;
+    return `<div style="margin-bottom:14px"><h3>${title} <small style="font-weight:400;color:var(--muted)">${calTxt}</small></h3>`
+      + `<div class="cards">`
+      + `<div class="card"><div class="tl">全账号总消耗（实测）</div><div class="tv">${totU.toFixed(4)} <small>个 (${tot.toFixed(2)}%)</small></div><div class="ts">所选时段跨重置累计</div></div>`
+      + `<div class="card"><div class="tl">本机消耗（${cal.alpha ? '估算' : '待标定'}）</div><div class="tv" style="color:var(--s1)">${locU.toFixed(4)} <small>${cal.alpha ? '± ' + errU.toFixed(4) : ''}</small></div><div class="ts">${(locU*100).toFixed(2)}% · 本机 API 标价 ${usd(dc)}</div></div>`
+      + `<div class="card"><div class="tl">其他机器消耗</div><div class="tv" style="color:var(--s2)">${remU.toFixed(4)} <small>${mixU > 0 ? '± ' + errU.toFixed(4) : ''}</small></div><div class="ts">纯外机实测 ${pureU.toFixed(4)} 个 + 并发估算 ${mixU.toFixed(4)} 个</div></div>`
+      + (uncU > 0 ? `<div class="card"><div class="tl">待标定活跃时段</div><div class="tv" style="color:var(--muted)">${uncU.toFixed(4)}</div><div class="ts">${(uncU*100).toFixed(2)}%</div></div>` : '')
+      + `</div>${bar}<div class="legend">`
+      + `<span><b class="sw" style="background:var(--s1)"></b>本机</span>`
+      + `<span><b class="sw" style="background:var(--s2)"></b>其他机器（零请求实测）</span>`
+      + `<span><b class="sw" style="background:var(--mix)"></b>其他机器（并发估算）</span>`
+      + (uncU > 0 ? `<span><b class="sw" style="background:var(--uncal)"></b>待标定</span>` : '')
+      + `</div></div>`;
+  }).join('');
+}
+
+function drawBars(){
+  const span = R.to - R.from, size = span <= 3.5*DAY ? H : DAY;
+  document.getElementById('bars-sub').textContent = `· ${size === H ? '按每小时' : '按每天'}汇总`;
+  const start = size === H ? Math.floor(R.from/H)*H : midnight(R.from);
+  const n = Math.max(1, Math.ceil((R.to - start)/size));
+  const bars = Array.from({length: n}, (_, i) => ({t: start + i*size, gTok:0, gUsd:0, tTok:0, tUsd:0, inp:0, cr:0, out:0, req:0}));
+  let totInp=0, totCr=0, totOut=0, totUsd=0, totReq=0;
+  for (const r of D.bars) {
+    const ts = r[0] * H;
+    if (ts + H <= R.from || ts >= R.to) continue;
+    totInp += r[5]; totCr += r[6]; totOut += r[7]; totUsd += r[2] + r[4]; totReq += r[8];
+    const i = Math.floor((ts - start)/size);
+    if (i < 0 || i >= n) continue;
+    const b = bars[i];
+    b.gTok += r[1]; b.gUsd += r[2]; b.tTok += r[3]; b.tUsd += r[4];
+    b.inp += r[5]; b.cr += r[6]; b.out += r[7]; b.req += r[8];
+  }
+  const totTok = totInp + totCr + totOut;
+  const hitRate = (totInp + totCr) > 0 ? (totCr / (totInp + totCr) * 100).toFixed(1) + '%' : '–';
+  document.getElementById('bar-tot').innerHTML =
+    `<div class="card"><div class="tl">本机累计 API 标价费用</div><div class="tv">${usd(totUsd)}</div><div class="ts">${totReq} 次模型调用 · 按官方标价折算，非订阅扣费</div></div>`
+    + `<div class="card"><div class="tl">本机累计 Token</div><div class="tv">${fmtN(totTok)}</div><div class="ts">输入 ${fmtN(totInp)} · 缓存读 ${fmtN(totCr)} · 输出 ${fmtN(totOut)}</div></div>`
+    + `<div class="card"><div class="tl">缓存命中占比</div><div class="tv">${hitRate}</div><div class="ts">缓存读 / (输入 + 缓存读)</div></div>`;
+
+  const Hh = window.innerWidth < 600 ? 185 : 220, {box,svg,tip,W} = setup('bars', Hh), L = 56, R_ = 12, T = 10, B = 22;
+  const getG = b => METRIC === 'usd' ? b.gUsd : b.gTok;
+  const getT = b => METRIC === 'usd' ? b.tUsd : b.tTok;
+  const max = Math.max(METRIC === 'usd' ? 0.01 : 1, ...bars.map(b => getG(b) + getT(b)));
+  const bw = (W - L - R_) / n, y = v => T + (1 - v/max) * (Hh - T - B);
+  for (const f of [0, 0.5, 1]) {
+    el('line',{x1:L,x2:W-R_,y1:y(max*f),y2:y(max*f),stroke:css('--line'),'stroke-width':1},svg);
+    el('text',{x:L-6,y:y(max*f)+4,'text-anchor':'end'},svg).textContent = METRIC === 'usd' ? usd(max*f) : fmtN(max*f);
+  }
+  xTicks(svg, t => L + (t - start)/(n*size)*(W-L-R_) + bw/2, W, L, R_, Hh, start, start + (n-1)*size);
+  bars.forEach((b, i) => {
+    const gap = Math.min(2, bw*0.15), x0 = L + i*bw + gap, w = Math.max(1, bw - 2*gap), base = Hh - B;
+    const hG = (Hh-T-B)*getG(b)/max, hT = (Hh-T-B)*getT(b)/max;
+    if (hG > 0) el('rect',{x:x0,y:base-hG,width:w,height:hG,rx:Math.min(2,w/2),fill:'var(--s1)'},svg);
+    if (hT > 0) el('rect',{x:x0,y:base-hG-hT-(hG>0?1.5:0),width:w,height:hT,rx:Math.min(2,w/2),fill:'var(--s3)'},svg);
+    const hit = el('rect',{x:L+i*bw,y:T,width:bw,height:Hh-T-B,fill:'transparent'},svg);
+    const lab = size === H ? `${fmtT(b.t).slice(0, 8)}:00` : fmtD(b.t);
+    const move = ev => {
+      tip.innerHTML = `<b>${lab}</b>（${b.req} 次）<br>`
+        + `合计：<b>${usd(b.gUsd+b.tUsd)}</b> · ${fmtN(b.gTok+b.tTok)} token<br>`
+        + `<span style="color:var(--s1)">■</span> Gemini：${usd(b.gUsd)} · ${fmtN(b.gTok)}<br>`
+        + `<span style="color:var(--s3)">■</span> Claude/GPT：${usd(b.tUsd)} · ${fmtN(b.tTok)}<br>`
+        + `<span style="color:var(--muted)">入 ${fmtN(b.inp)} / 缓存 ${fmtN(b.cr)} / 出 ${fmtN(b.out)}</span>`;
+      place(tip, box, ev);
+    };
+    hit.addEventListener('mousemove', move);
+    hit.addEventListener('touchstart', e => move(e.touches[0]), {passive: true});
+    hit.addEventListener('mouseleave', () => tip.style.display = 'none');
+  });
+}
+
+function pieces(pts, gap){
+  const out = []; let cur = null, lastT = 0, lastR = null;
+  for (const p of pts) {
+    if (!cur || (p[2] && lastR && p[2] !== lastR) || p[0] - lastT > gap) {cur = []; out.push(cur);}
+    cur.push([p[0], p[1]]); lastT = p[0]; lastR = p[2];
+  }
+  return out;
+}
+
+function drawLineGroup(elId, specs){
+  const Hh = window.innerWidth < 600 ? 190 : 220, {box,svg,tip,W} = setup(elId, Hh), L = 40, R_ = 12, T = 10, B = 22;
+  const t1 = R.to, t0 = Math.min(Math.max(R.from, firstPt - H), t1 - H);
+  const x = t => L + (t - t0) / Math.max(1, t1 - t0) * (W - L - R_), y = p => T + (1 - p/100) * (Hh - T - B);
+  for (const p of [0, 25, 50, 75, 100]) {
+    el('line',{x1:L,x2:W-R_,y1:y(p),y2:y(p),stroke:css('--line'),'stroke-width':1},svg);
+    el('text',{x:L-6,y:y(p)+4,'text-anchor':'end'},svg).textContent = p + '%';
+  }
+  xTicks(svg, x, W, L, R_, Hh, t0, t1);
+  let any = false;
+  specs.forEach(([bid, col, gap]) => {
+    const pts = (D.series[bid] || []).filter(p => p[0] >= t0 - gap && p[0] <= t1);
+    if (pts.length) any = true;
+    for (const pc of pieces(pts, gap)) {
+      if (pc.length > 1) el('polyline',{points:pc.map(([t,v]) => `${x(Math.max(t,t0)).toFixed(1)},${y(v).toFixed(1)}`).join(' '),fill:'none',stroke:col,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'},svg);
+      else el('circle',{cx:x(Math.max(pc[0][0],t0)),cy:y(pc[0][1]),r:3,fill:col},svg);
+    }
+  });
+  if (!any) {el('text',{x:W/2,y:Hh/2,'text-anchor':'middle'},svg).textContent = '所选时段暂无额度采样点'; return;}
+  const cross = el('line',{y1:T,y2:Hh-B,stroke:css('--muted'),'stroke-width':1,'stroke-dasharray':'3 3',visibility:'hidden'},svg);
+  const hit = el('rect',{x:L,y:T,width:W-L-R_,height:Hh-T-B,fill:'transparent'},svg);
+  const move = ev => {
+    const r = svg.getBoundingClientRect(), t = t0 + ((ev.clientX - r.left) - L) / (W - L - R_) * (t1 - t0);
+    cross.setAttribute('x1', x(t)); cross.setAttribute('x2', x(t)); cross.setAttribute('visibility', 'visible');
+    const lines = specs.map(([bid, col, _, name]) => {
+      let b = null; for (const p of (D.series[bid] || [])) {if (p[0] <= t) b = p; else break;}
+      return b && !(b[2] && b[2] < t) && t - b[0] < 3*DAY ? `<span style="color:${col}">■</span> ${name} <b>${b[1].toFixed(2)}%</b>` : null;
+    }).filter(Boolean);
+    tip.innerHTML = `<b>${fmtT(t)}</b><br>` + (lines.join('<br>') || '无读数');
+    place(tip, box, ev);
+  };
+  hit.addEventListener('mousemove', move);
+  hit.addEventListener('touchstart', e => move(e.touches[0]), {passive: true});
+  hit.addEventListener('mouseleave', () => {tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden');});
+}
+
+function draw(){
+  if (!D) return;
+  drawCurrent();
+  drawAttribution();
+  drawBars();
+  drawLineGroup('ch-gemini', [['gemini-5h','var(--s1)',2*H,'5 小时'],['gemini-weekly','var(--s2)',DAY,'本周']]);
+  drawLineGroup('ch-3p', [['3p-5h','var(--s3)',2*H,'5 小时'],['3p-weekly','var(--s4)',DAY,'本周']]);
+}
+
+document.querySelectorAll('#seg button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.r === 'custom') setRange('custom', document.getElementById('from').value, document.getElementById('to').value);
+  else setRange(b.dataset.r);
+}));
+for (const id of ['from', 'to']) document.getElementById(id).addEventListener('change', () =>
+  setRange('custom', document.getElementById('from').value, document.getElementById('to').value));
+document.querySelectorAll('#metric-toggle button').forEach(b => b.addEventListener('click', () => {
+  METRIC = b.dataset.m;
+  document.querySelectorAll('#metric-toggle button').forEach(x => x.classList.toggle('on', x.dataset.m === METRIC));
+  drawBars();
+}));
+window.addEventListener('hashchange', fromHash);
+let rt; window.addEventListener('resize', () => {clearTimeout(rt); rt = setTimeout(draw, 150);});
+
+async function load(){
+  const errs = [];
+  for (const [name, url, opt] of SRC) {
+    try {
+      const r = await fetch(url, {...opt, cache: 'no-cache'});
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return [await r.json(), name];
+    } catch (e) {errs.push(`${name}：${e.message}`);}
+  }
+  throw new Error(errs.join('，'));
+}
+async function refresh(){
+  let via = null, err = null;
+  try {[D, via] = await load();} catch (e) {err = e.message;}
+  NOW = Date.now() / 1000;
+  if (D) {
+    OFF = D.tzOff;
+    firstPt = Math.min(NOW,
+      ...Object.values(D.series).map(s => s.length ? s[0][0] : NOW),
+      D.bars.length ? D.bars[0][0] * H : NOW);
+    if (via) document.getElementById('built').textContent = `数据生成于 ${fmtT(D.built)}（北京时间），${fmtT(NOW)} 从 ${via} 读取 · 价格表 ${D.priceVersion}`;
+    fromHash();
+  } else document.getElementById('built').textContent = '没有读到数据';
+  banner(err);
+}
+refresh();
+setInterval(refresh, 300 * 1000);
+</script></body></html>
