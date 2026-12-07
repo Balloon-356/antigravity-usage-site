@@ -70,7 +70,7 @@ svg text{fill:var(--muted);font-size:11px}
 </section>
 
 <section>
-<h2><span>100% 周额度归属（本机 vs 其他机器）</span><small>单位：个 100% 周额度（1.000 = 整周配额）</small></h2>
+<h2><span>周额度归属（本机 vs 其他机器）</span><small>按整周配额百分比计（跨重置可超过 100%）</small></h2>
 <div id="attr-box"></div>
 <div class="note">方法：先对官方读数做同窗口单调下包络去预扣抖动并按结算块对齐；持续标定采用自适应高信噪比块 + 指数时间衰减（常规半衰期 21 天随时间收窄误差，检测到官方费率变动时自动切至 5 天快速适应）+ 两阶段下包络回归。</div>
 </section>
@@ -191,10 +191,10 @@ function drawAttribution(){
     const rows = (D.steps[bid] || []).filter(s => s[1] > R.from && s[0] < R.to);
     let tot = 0, locP = 0, remPure = 0, remMix = 0, uncal = 0, dc = 0, errSum = 0;
     for (const s of rows) {tot += s[2]; dc += s[3]; locP += s[4]; remPure += s[5]; remMix += s[6]; uncal += s[7]; errSum += s[8];}
-    const totU = tot/100, locU = locP/100, remU = (remPure+remMix)/100, pureU = remPure/100, mixU = remMix/100, uncU = uncal/100, errU = errSum/100;
+    const remAll = remPure + remMix;
     const hlTxt = cal.half_life_days ? `，半衰期 ${Math.round(cal.half_life_days)}d${cal.regime_shift ? '·费率变动快速适应' : ''}` : '';
     const calTxt = cal.alpha
-      ? `标定：<b>${cal.status === 'calibrated' ? '已标定' : '初步标定'}</b> · 1 个 100% 周额度 ≈ <b>${usd(cal.usd_per_100)}</b>（95% CI ${usd(cal.usd_per_100_lo)}–${usd(cal.usd_per_100_hi)}，净块 ${cal.clean_blocks}/${cal.total_blocks}${hlTxt}）`
+      ? `标定：<b>${cal.status === 'calibrated' ? '已标定' : '初步标定'}</b> · 100% 周额度 ≈ <b>${usd(cal.usd_per_100)}</b>（95% CI ${usd(cal.usd_per_100_lo)}–${usd(cal.usd_per_100_hi)}，净块 ${cal.clean_blocks}/${cal.total_blocks}${hlTxt}）`
       : (cal.preview_usd_per_100
         ? `标定中（活跃块 ${cal.total_blocks}/3，参考 100% ≈ ${usd(cal.preview_usd_per_100)}）`
         : `等待标定（纯外机零请求时段仍直接实测统计）`);
@@ -204,15 +204,15 @@ function drawAttribution(){
       : `<div class="sbar"></div>`;
     return `<div style="margin-bottom:14px"><h3>${title} <small style="font-weight:400;color:var(--muted)">${calTxt}</small></h3>`
       + `<div class="cards">`
-      + `<div class="card"><div class="tl">全账号总消耗（实测）</div><div class="tv">${totU.toFixed(4)} <small>个 (${tot.toFixed(2)}%)</small></div><div class="ts">所选时段跨重置累计</div></div>`
-      + `<div class="card"><div class="tl">本机消耗（${cal.alpha ? '估算' : '待标定'}）</div><div class="tv" style="color:var(--s1)">${locU.toFixed(4)} <small>${cal.alpha ? '± ' + errU.toFixed(4) : ''}</small></div><div class="ts">${(locU*100).toFixed(2)}% · 本机 API 标价 ${usd(dc)}</div></div>`
-      + `<div class="card"><div class="tl">其他机器消耗</div><div class="tv" style="color:var(--s2)">${remU.toFixed(4)} <small>${mixU > 0 ? '± ' + errU.toFixed(4) : ''}</small></div><div class="ts">纯外机实测 ${pureU.toFixed(4)} 个 + 并发估算 ${mixU.toFixed(4)} 个</div></div>`
-      + (uncU > 0 ? `<div class="card"><div class="tl">待标定活跃时段</div><div class="tv" style="color:var(--muted)">${uncU.toFixed(4)}</div><div class="ts">${(uncU*100).toFixed(2)}%</div></div>` : '')
+      + `<div class="card"><div class="tl">全账号总消耗（实测）</div><div class="tv">${tot.toFixed(2)}%</div><div class="ts">所选时段跨重置累计</div></div>`
+      + `<div class="card"><div class="tl">本机消耗（${cal.alpha ? '估算' : '待标定'}）</div><div class="tv" style="color:var(--s1)">${locP.toFixed(2)}% <small>${cal.alpha ? '± ' + errSum.toFixed(2) + '%' : ''}</small></div><div class="ts">本机 API 标价 ${usd(dc)}</div></div>`
+      + `<div class="card"><div class="tl">其他机器消耗</div><div class="tv" style="color:var(--s2)">${remAll.toFixed(2)}% <small>${remMix > 0 ? '± ' + errSum.toFixed(2) + '%' : ''}</small></div><div class="ts">纯外机实测 ${remPure.toFixed(2)}% + 并发估算 ${remMix.toFixed(2)}%</div></div>`
+      + (uncal > 0 ? `<div class="card"><div class="tl">待标定活跃时段</div><div class="tv" style="color:var(--muted)">${uncal.toFixed(2)}%</div><div class="ts">标定完成后自动拆分</div></div>` : '')
       + `</div>${bar}<div class="legend">`
       + `<span><b class="sw" style="background:var(--s1)"></b>本机</span>`
       + `<span><b class="sw" style="background:var(--s2)"></b>其他机器（零请求实测）</span>`
       + `<span><b class="sw" style="background:var(--mix)"></b>其他机器（并发估算）</span>`
-      + (uncU > 0 ? `<span><b class="sw" style="background:var(--uncal)"></b>待标定</span>` : '')
+      + (uncal > 0 ? `<span><b class="sw" style="background:var(--uncal)"></b>待标定</span>` : '')
       + `</div></div>`;
   }).join('');
 }
