@@ -72,7 +72,7 @@ svg text{fill:var(--muted);font-size:11px}
 <section>
 <h2><span>周额度归属（本机 vs 其他机器）</span><small>按整周配额百分比计（跨重置可超过 100%）</small></h2>
 <div id="attr-box"></div>
-<div class="note">方法：先对官方读数做同窗口单调下包络去预扣抖动并按结算块对齐；持续标定采用自适应高信噪比块 + 指数时间衰减（常规半衰期 21 天随时间收窄误差，检测到官方费率变动时自动切至 5 天快速适应）+ 两阶段下包络回归。</div>
+<div class="note">方法：同一重置周期用 PAVA 保序回归去噪并投影到自然小时网格（严格可加）；选定时段在窗口层聚合拆分以消除逐块截断偏差；标定采用对数空间单侧非对称 IRLS + HC2 夹心方差 + 21 天衰减 + 单变点自动切段。</div>
 </section>
 
 <section>
@@ -186,28 +186,58 @@ function drawCurrent(){
 
 function drawAttribution(){
   const weekly = D.buckets.filter(b => b[2] === 'weekly');
+  const statusMap = {calibrated: '已标定', preliminary: '初步标定', low_confidence: '低置信（外机并发偏高）'};
   document.getElementById('attr-box').innerHTML = weekly.map(([bid, pool, win, title]) => {
-    const cal = D.cals[bid] || {status: 'no_data'};
+    const cal = D.cals[bid] || {status: 'no_data', regimes: []};
+    const regs = cal.regimes || [];
     const rows = (D.steps[bid] || []).filter(s => s[1] > R.from && s[0] < R.to);
-    let tot = 0, locP = 0, remPure = 0, remMix = 0, uncal = 0, dc = 0, errSum = 0;
-    for (const s of rows) {tot += s[2]; dc += s[3]; locP += s[4]; remPure += s[5]; remMix += s[6]; uncal += s[7]; errSum += s[8];}
+    let tot = 0, remPure = 0, uncal = 0, dc = 0;
+    const segAcc = {};
+    for (const s of rows) {
+      const ov = Math.min(s[1], R.to) - Math.max(s[0], R.from);
+      const frac = Math.max(0, Math.min(1, ov / Math.max(s[1] - s[0], 1)));
+      const dy = s[2] * frac, c = s[3] * frac;
+      tot += dy; dc += c;
+      if (s[4]) remPure += dy;
+      else if (s[5] || s[6] < 0 || !regs[s[6]]) uncal += dy;
+      else {
+        const acc = segAcc[s[6]] || (segAcc[s[6]] = [0, 0]);
+        acc[0] += dy; acc[1] += c;
+      }
+    }
+    let locP = 0, locLo = 0, locHi = 0, remMix = 0;
+    for (const [idxStr, [ySeg, cSeg]] of Object.entries(segAcc)) {
+      const [,, a, se, s2, tc] = regs[Number(idxStr)];
+      const pred = a * cSeg;
+      const loc = Math.min(ySeg, pred);
+      const hw = tc * Math.sqrt((cSeg * se) * (cSeg * se) + s2 * cSeg);
+      locP += loc;
+      remMix += Math.max(0, ySeg - loc);
+      locLo += Math.max(0, Math.min(ySeg, pred - hw));
+      locHi += Math.min(ySeg, Math.max(0, pred + hw));
+    }
+    const errHalf = (locHi - locLo) / 2;
     const remAll = remPure + remMix;
-    const hlTxt = cal.half_life_days ? `，半衰期 ${Math.round(cal.half_life_days)}d${cal.regime_shift ? '·费率变动快速适应' : ''}` : '';
+    const cpTxt = cal.change_point_ts ? `，${fmtT(cal.change_point_ts)} 切换新段` : '';
+    const hlTxt = cal.half_life_days ? `，半衰期 ${Math.round(cal.half_life_days)}d${cpTxt}` : '';
     const calTxt = cal.alpha
-      ? `标定：<b>${cal.status === 'calibrated' ? '已标定' : '初步标定'}</b> · 100% 周额度 ≈ <b>${usd(cal.usd_per_100)}</b>（95% CI ${usd(cal.usd_per_100_lo)}–${usd(cal.usd_per_100_hi)}，净块 ${cal.clean_blocks}/${cal.total_blocks}${hlTxt}）`
+      ? `标定：<b>${statusMap[cal.status] || cal.status}</b> · 100% 周额度 ≈ <b>${usd(cal.usd_per_100)}</b>（95% CI ${usd(cal.usd_per_100_lo)}–${usd(cal.usd_per_100_hi)}，净块 ${cal.clean_blocks}/${cal.total_blocks}，有效 ${cal.n_eff}${hlTxt}）`
       : (cal.preview_usd_per_100
-        ? `标定中（活跃块 ${cal.total_blocks}/3，参考 100% ≈ ${usd(cal.preview_usd_per_100)}）`
+        ? `标定中（高信噪比块 ${cal.total_blocks}/3，参考 100% ≈ ${usd(cal.preview_usd_per_100)}）`
         : `等待标定（纯外机零请求时段仍直接实测统计）`);
     const base = Math.max(tot, 1e-9);
     const bar = tot > 0
       ? `<div class="sbar"><i style="width:${locP/base*100}%;background:var(--s1)"></i><i style="width:${remPure/base*100}%;background:var(--s2)"></i><i style="width:${remMix/base*100}%;background:var(--mix)"></i><i style="width:${uncal/base*100}%;background:var(--uncal)"></i></div>`
       : `<div class="sbar"></div>`;
+    const locSub = cal.alpha && Object.keys(segAcc).length
+      ? `95% 预测区间 ${locLo.toFixed(2)}%–${locHi.toFixed(2)}% · 本机 API ${usd(dc)}`
+      : `本机 API 标价 ${usd(dc)}`;
     return `<div style="margin-bottom:14px"><h3>${title} <small style="font-weight:400;color:var(--muted)">${calTxt}</small></h3>`
       + `<div class="cards">`
-      + `<div class="card"><div class="tl">全账号总消耗（实测）</div><div class="tv">${tot.toFixed(2)}%</div><div class="ts">所选时段跨重置累计</div></div>`
-      + `<div class="card"><div class="tl">本机消耗（${cal.alpha ? '估算' : '待标定'}）</div><div class="tv" style="color:var(--s1)">${locP.toFixed(2)}% <small>${cal.alpha ? '± ' + errSum.toFixed(2) + '%' : ''}</small></div><div class="ts">本机 API 标价 ${usd(dc)}</div></div>`
-      + `<div class="card"><div class="tl">其他机器消耗</div><div class="tv" style="color:var(--s2)">${remAll.toFixed(2)}% <small>${remMix > 0 ? '± ' + errSum.toFixed(2) + '%' : ''}</small></div><div class="ts">纯外机实测 ${remPure.toFixed(2)}% + 并发估算 ${remMix.toFixed(2)}%</div></div>`
-      + (uncal > 0 ? `<div class="card"><div class="tl">待标定活跃时段</div><div class="tv" style="color:var(--muted)">${uncal.toFixed(2)}%</div><div class="ts">标定完成后自动拆分</div></div>` : '')
+      + `<div class="card"><div class="tl">全账号总消耗（实测）</div><div class="tv">${tot.toFixed(2)}%</div><div class="ts">所选时段严格可加累计</div></div>`
+      + `<div class="card"><div class="tl">本机消耗（${cal.alpha ? '估算' : '待标定'}）</div><div class="tv" style="color:var(--s1)">${locP.toFixed(2)}% <small>${cal.alpha && errHalf > 0 ? '± ' + errHalf.toFixed(2) + '%' : ''}</small></div><div class="ts">${locSub}</div></div>`
+      + `<div class="card"><div class="tl">其他机器消耗</div><div class="tv" style="color:var(--s2)">${remAll.toFixed(2)}% <small>${remMix > 0 && errHalf > 0 ? '± ' + errHalf.toFixed(2) + '%' : ''}</small></div><div class="ts">纯外机实测 ${remPure.toFixed(2)}% + 并发估算 ${remMix.toFixed(2)}%</div></div>`
+      + (uncal > 0 ? `<div class="card"><div class="tl">待标定活跃时段</div><div class="tv" style="color:var(--muted)">${uncal.toFixed(2)}%</div><div class="ts">标定达标后自动拆分</div></div>` : '')
       + `</div>${bar}<div class="legend">`
       + `<span><b class="sw" style="background:var(--s1)"></b>本机</span>`
       + `<span><b class="sw" style="background:var(--s2)"></b>其他机器（零请求实测）</span>`
