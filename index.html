@@ -72,7 +72,7 @@ svg text{fill:var(--muted);font-size:11px}
 <section>
 <h2><span>100% 周额度归属（本机 vs 其他机器）</span><small>单位：个 100% 周额度（1.000 = 整周配额）</small></h2>
 <div id="attr-box"></div>
-<div class="note">方法：本机零请求时段的官方降幅为纯外机实测值；并发时段基于两阶段下包络回归标定“1 个 100% 周额度 ≈ API 标价美元”并附 95% 置信误差 ±。</div>
+<div class="note">方法：先对官方读数做同窗口单调下包络去预扣抖动并按结算块对齐；持续标定采用自适应高信噪比块 + 指数时间衰减（常规半衰期 21 天随时间收窄误差，检测到官方费率变动时自动切至 5 天快速适应）+ 两阶段下包络回归。</div>
 </section>
 
 <section>
@@ -192,8 +192,9 @@ function drawAttribution(){
     let tot = 0, locP = 0, remPure = 0, remMix = 0, uncal = 0, dc = 0, errSum = 0;
     for (const s of rows) {tot += s[2]; dc += s[3]; locP += s[4]; remPure += s[5]; remMix += s[6]; uncal += s[7]; errSum += s[8];}
     const totU = tot/100, locU = locP/100, remU = (remPure+remMix)/100, pureU = remPure/100, mixU = remMix/100, uncU = uncal/100, errU = errSum/100;
+    const hlTxt = cal.half_life_days ? `，半衰期 ${Math.round(cal.half_life_days)}d${cal.regime_shift ? '·费率变动快速适应' : ''}` : '';
     const calTxt = cal.alpha
-      ? `标定：<b>${cal.status === 'calibrated' ? '已标定' : '初步标定'}</b> · 1 个 100% 周额度 ≈ <b>${usd(cal.usd_per_100)}</b>（95% CI ${usd(cal.usd_per_100_lo)}–${usd(cal.usd_per_100_hi)}，净块 ${cal.clean_blocks}/${cal.total_blocks}）`
+      ? `标定：<b>${cal.status === 'calibrated' ? '已标定' : '初步标定'}</b> · 1 个 100% 周额度 ≈ <b>${usd(cal.usd_per_100)}</b>（95% CI ${usd(cal.usd_per_100_lo)}–${usd(cal.usd_per_100_hi)}，净块 ${cal.clean_blocks}/${cal.total_blocks}${hlTxt}）`
       : (cal.preview_usd_per_100
         ? `标定中（活跃块 ${cal.total_blocks}/3，参考 100% ≈ ${usd(cal.preview_usd_per_100)}）`
         : `等待标定（纯外机零请求时段仍直接实测统计）`);
